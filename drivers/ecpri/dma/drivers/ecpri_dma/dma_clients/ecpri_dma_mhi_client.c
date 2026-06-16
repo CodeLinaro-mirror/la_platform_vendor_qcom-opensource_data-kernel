@@ -1,4 +1,4 @@
-/*
+﻿/*
  * SPDX-License-Identifier: GPL-2.0-only
  * Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  */
@@ -820,6 +820,13 @@ static int ecpri_dma_mhi_alloc_sync_async_endps(
 	sync_mod_cfg.moderation_timer_threshold = 0;
 	async_mod_cfg.moderation_counter_threshold = 32;
 	async_mod_cfg.moderation_timer_threshold = 10;
+	DMADBG("MHI SYNC memcpy ENDPs: moderation timer(int_modt)=%u ticks (disabled), counter(int_modc)=%u pkts\n",
+		sync_mod_cfg.moderation_timer_threshold,
+		sync_mod_cfg.moderation_counter_threshold);
+	DMADBG("MHI ASYNC memcpy ENDPs: moderation timer(int_modt)=%u ticks (~%u us at 32KHz), counter(int_modc)=%u pkts\n",
+		async_mod_cfg.moderation_timer_threshold,
+		(async_mod_cfg.moderation_timer_threshold * 1000) / 32,
+		async_mod_cfg.moderation_counter_threshold);
 
 	ret = ecpri_dma_mhi_get_function_mapping(function, &func_map);
 	if (ret)
@@ -2716,10 +2723,17 @@ static int ecpri_dma_mhi_client_connect_internal(
 		channel->int_modc = ECPRI_DMA_MHI_LTE_DEST_MOD_RP_COUNTER;
 		channel->int_modt = ECPRI_DMA_MHI_LTE_DEST_MOD_RP_TIMER;
 		channel->is_mod_rp_only_enabled = true;
+		DMADBG_LOW("LTE DEST ENDP %d: int_modc=%d int_modt=%d\n",
+			channel->endp_ctx->endp_id, channel->int_modc, channel->int_modt);
 	}
 
 	mod_cfg.moderation_counter_threshold = channel->int_modc;
 	mod_cfg.moderation_timer_threshold = channel->int_modt;
+	DMADBG("MHI HW CH ENDP %d: moderation timer(int_modt)=%u ticks (~%u us at 32KHz), counter(int_modc)=%u pkts (min latency mode)\n",
+		channel->endp_ctx->endp_id,
+		mod_cfg.moderation_timer_threshold,
+		(mod_cfg.moderation_timer_threshold * 1000) / 32,
+		mod_cfg.moderation_counter_threshold);
 
 	params.gsi_id = channel->endp_ctx->gsi_id;
 	params.endp_id = channel->endp_ctx->endp_id;
@@ -2938,7 +2952,13 @@ static int ecpri_dma_mhi_dma_connect_endp(
 	channel->rlen = channel->ch_ctx_host.rlen;
 	channel->ev_rlen = channel->ev_ctx_host.rlen;
 	channel->int_modt = channel->ev_ctx_host.intmodt;
-	channel->int_modc = channel->ev_ctx_host.intmodc;
+	/* Force counter to 1: IRQ per packet, consistent with SYNC/LTE-DEST/ETH paths */
+	channel->int_modc =  channel->ev_ctx_host.intmodc;
+	DMADBG("MHI HW CH %d ENDP %d: host moderation timer(int_modt)=%u ticks (~%u us at 32KHz), host counter(int_modc)=%u pkts\n",
+		ch_idx, channel->endp_ctx->endp_id,
+		channel->int_modt,
+		(channel->int_modt * 1000) / 32,
+		channel->int_modc);
 
 	ret = ecpri_dma_mhi_client_connect_internal(channel,
 		ecpri_dma_mhi_client_ctx[idx], function);

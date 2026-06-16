@@ -590,10 +590,19 @@ int ecpri_dma_eth_connect_endpoints(
 	if (connection->enable_tx_poll) {
 		curr_tx_mod_cfg = &irq_mod_cfg;
 		tx_notify_comp = &dma_eth_client_tx_poll_comp_hdlr;
+		DMADBG("ETH link %u TX (poll mode): moderation timer(int_modt)=%u ticks (disabled), counter(int_modc)=%u pkts (forced to 1 for poll wakeup)\n",
+			params->link_index,
+			irq_mod_cfg.moderation_timer_threshold,
+			irq_mod_cfg.moderation_counter_threshold);
 	}
 	else {
 		curr_tx_mod_cfg = &params->tx_mod_cfg;
 		tx_notify_comp = &dma_eth_client_tx_comp_hdlr;
+		DMADBG("ETH link %u TX (IRQ mode): moderation timer(int_modt)=%u ticks (~%u us at 32KHz), counter(int_modc)=%u pkts (forced to 1)\n",
+			params->link_index,
+			curr_tx_mod_cfg->moderation_timer_threshold,
+			(curr_tx_mod_cfg->moderation_timer_threshold * 1000) / 32,
+			curr_tx_mod_cfg->moderation_counter_threshold);
 	}
 
 	tx_endp_params.gsi_id = ecpri_dma_eth_client_ctx->
@@ -628,6 +637,10 @@ int ecpri_dma_eth_connect_endpoints(
 
 	rx_endp_params.ring_length = params->rx_ring_length;
 	rx_endp_params.mod_cfg = &irq_mod_cfg;
+	DMADBG("ETH link %u RX: moderation timer(int_modt)=%u ticks (disabled), counter(int_modc)=%u pkts (forced to 1)\n",
+		params->link_index,
+		irq_mod_cfg.moderation_timer_threshold,
+		irq_mod_cfg.moderation_counter_threshold);
 	rx_endp_params.is_over_pcie = false;
 	rx_endp_params.notify_comp = &dma_eth_client_rx_comp_hdlr;
 	rx_endp_params.enable_tx_poll = false;

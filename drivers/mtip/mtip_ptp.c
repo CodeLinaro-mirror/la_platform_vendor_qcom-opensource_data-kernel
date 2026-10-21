@@ -554,49 +554,18 @@ int mtip_ptp_tx_ts_skb_list_peek(u32 link_index, struct sk_buff **skb, u8* ts_se
    return rv;
 }
 
-void post_mtip_process_timestamp(u32 link_index, u32 timestamp_secs, u32 timestamp_nsecs, u8 ts_seq_num)
+void mtip_process_timestamp(u32 link_index, u32 timestamp_secs, u32 timestamp_nsecs, u8 read_ts_seq_num)
 {
-   u32 port_type;
-   struct mtip_process_timestamp_task* taskstruct = NULL;
-
-   if(mtip_lookup_port_type_by_link_index(link_index, &port_type))
-   {
-      CSMLOGERR("invalid link index");
-      return;
-   }
-
-   taskstruct = kmalloc(sizeof(struct mtip_process_timestamp_task), GFP_ATOMIC);
-   if(taskstruct == NULL)
-   {
-      CSMLOGERR("memory alloc failed\n");
-      return;
-   }
-
-   taskstruct->link_index = link_index;
-   taskstruct->timestamp_secs = timestamp_secs;
-   taskstruct->timestamp_nsecs = timestamp_nsecs;
-   taskstruct->ts_seq_num = ts_seq_num;
-
-   mtip_queue_work(MTIP_WORKQ_TASK_PROCESS_TIMESTAMP, taskstruct, port_type);
-}
-
-void run_mtip_process_timestamp(void* work_ptr)
-{
-    struct mtip_process_timestamp_task* taskstruct = (struct mtip_process_timestamp_task*)work_ptr;
-    u32 link_index = taskstruct->link_index;
-    u32 timestamp_secs = taskstruct->timestamp_secs;
-    u32 timestamp_nsecs = taskstruct->timestamp_nsecs;
-    u8 read_ts_seq_num = taskstruct->ts_seq_num;
-   // u8 pkt_ts_seq_num = 0;
     struct sk_buff* skb = NULL;
     struct mtip_time_stamp time_stamp = {0};
 
     if(link_index >= MTIP_MAX_LINKS || platform_driver_priv == NULL || platform_driver_priv->mtip_links[link_index] == NULL)
-         goto exit;
+         return;
 
     CSMLOGDBG("process tx timestamp %d, %d, read_ts_seq_num: %d\n", timestamp_secs, timestamp_nsecs, read_ts_seq_num);
 
-    // bottom half of process a timestamp
+    // called directly from the MAC's PTP-TX hardirq handler (hardirq-safe body: only
+    // takes ptp_lock via spin_lock_irqsave and calls non-sleeping skb_tstamp_tx()/skb_hwtstamps())
     // acquire the lock
     mtip_ptp_tx_ts_lock_acquire(link_index);
     CSMLOGPTP("hw_ts_seq_num=%d,timestamp_secs=%d, timestamp_nsecs=%d,ts_list_size=%d, \
@@ -618,12 +587,12 @@ void run_mtip_process_timestamp(void* work_ptr)
 	    }
 	    else
 	    {
-		    skb = mtip_msg5_tx_ts_skb_get(); 
+		    skb = mtip_msg5_tx_ts_skb_get();
 		    mtip_ptp_set_tx_timestamp(skb, timestamp_secs, timestamp_nsecs);
 		    mtip_msg5_tx_ts_skb_clear();
 		    //dev_kfree_skb(skb);
 	    }
-    }	
+    }
     // check if there is an skb pending
     else
     {
@@ -645,10 +614,6 @@ void run_mtip_process_timestamp(void* work_ptr)
     }
     // release the lock
     mtip_ptp_tx_ts_lock_release(link_index);
-
-exit:
-    // free the taskstruct
-    kfree(taskstruct);
 }
 
 void mtip_ptp_set_rx_timestamp(struct sk_buff* skb, u32 timestamp_secs, u32 timestamp_nsecs)

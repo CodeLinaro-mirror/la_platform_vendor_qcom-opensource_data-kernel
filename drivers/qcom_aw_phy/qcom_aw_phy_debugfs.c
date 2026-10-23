@@ -12,6 +12,7 @@
 
 #include <linux/sysfs.h>
 #include <linux/debugfs.h>
+#include <linux/slab.h>
 #include <linux/delay.h>
 
 #include "qcom_aw_phy_main.h"
@@ -55,6 +56,24 @@ extern bool prbs_test_running;
 
 static const struct file_operations qcom_aw_phy_debug_fs_prbs_status_ops = {
   .read = qcom_aw_phy_get_prbs_status,
+};
+
+static ssize_t qcom_aw_phy_get_prbs_bits_lock_status(struct file *file,
+                                    char __user *buf, size_t count,
+                                    loff_t *ppos) {
+  char *kbuf = kzalloc(PAGE_SIZE, GFP_KERNEL);
+  ssize_t len;
+
+  if (!kbuf)
+    return -ENOMEM;
+  len = qcom_aw_phy_prbs_bits_lock_status_fmt(kbuf, PAGE_SIZE);
+  len = simple_read_from_buffer(buf, count, ppos, kbuf, len);
+  kfree(kbuf);
+  return len;
+}
+
+static const struct file_operations qcom_aw_phy_debug_fs_prbs_bits_lock_status_ops = {
+  .read = qcom_aw_phy_get_prbs_bits_lock_status,
 };
 
 static const struct file_operations qcom_aw_phy_debug_fs_tx_eq_ops = {
@@ -206,6 +225,9 @@ void qcom_aw_phy_setup_debugfs() {
 
   debugfs_create_file("tx_eq_val", 0644, dobj, 0,
                       &qcom_aw_phy_debug_fs_tx_eq_ops);
+  debugfs_create_file("prbs_bits_lock_status", 0444, dobj, 0,
+                      &qcom_aw_phy_debug_fs_prbs_bits_lock_status_ops);
+
   setup_phy_status_debugfs_directory();
 
   return;

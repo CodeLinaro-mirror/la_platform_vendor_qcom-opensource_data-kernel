@@ -71,8 +71,7 @@ int mtip_ptp_handle_hwtstamp_ioctl(struct ifreq *ifr, u32 link_index);
 void mtip_ptp_set_rx_timestamp(struct sk_buff* skb, u32 timestamp_secs, u32 timestamp_nsecs);
 void mtip_ptp_set_tx_timestamp(struct sk_buff* skb, u32 timestamp_secs, u32 timestamp_nsecs);
 
-void post_mtip_process_timestamp(u32 link_index, u32 timestamp_secs, u32 timestamp_nsecs, u8 ts_seq_num);
-void run_mtip_process_timestamp(void* workptr);
+void mtip_process_timestamp(u32 link_index, u32 timestamp_secs, u32 timestamp_nsecs, u8 ts_seq_num);
 
 void mtip_ptp_resolve_queues(u32 link_index);
 

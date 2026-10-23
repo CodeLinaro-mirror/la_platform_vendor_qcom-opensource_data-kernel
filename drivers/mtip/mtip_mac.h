@@ -134,17 +134,6 @@
 #define MTIP_MAC_MAX_ETH_FRAME_SIZE	      MTIP_MAC_MAX_JUMBO_PKT_SIZE
 #define MTIP_MAC_MIN_ETH_FRAME_SIZE	     68
 
-/*
- * structures for bottom half handling of interrupts
- */
-struct mtip_process_timestamp_task
-{
-    u32 link_index;
-    u32 timestamp_secs;
-    u32 timestamp_nsecs;
-    u8  ts_seq_num;
-};
-
 void mtip_mac_initialize(struct mtip_netdev_priv* priv);
 
 void mtip_mac_finalize(void __iomem *mac_base_addr, unsigned int irq,

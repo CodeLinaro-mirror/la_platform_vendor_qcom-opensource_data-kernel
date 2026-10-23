@@ -381,8 +381,15 @@ static irqreturn_t qcom_aw_phy_interrupt_handler(int irq, void *devptr) {
   intr_error = ioread32(phy_inst_info->wrapper_base_addr +
                         QCOM_AW_PHY_WRAPPER_INT_ERROR_REG_OFFSET);
 
+  // The interrupt line is shared with MTIP. Only act on bits that are
+  // enabled; anything else belongs to someone else on the line.
+  intr_status &= ioread32(phy_inst_info->wrapper_base_addr +
+                          QCOM_AW_PHY_WRAPPER_INT_STATUS_EN_REG_OFFSET);
+  intr_error &= ioread32(phy_inst_info->wrapper_base_addr +
+                         QCOM_AW_PHY_WRAPPER_INT_ERROR_EN_REG_OFFSET);
+
   if(intr_status==0 && intr_error==0)
-    return ret_val;
+    return IRQ_NONE;
 
   QCOM_AW_PHY_LOG_DBG(
       "Interrupt received for PHY instance %d, status %x, error %x",

@@ -55,6 +55,11 @@
 /* System Configuration */
 #define MTIP_MAX_PORTS  7          // Max of 7 ports allowed in the system
 #define MTIP_MAX_LINKS  16         // Setup for a max of 16 Ethernet links
+
+// Increment applied to the NIC part of the MAC address between links
+#define MTIP_MAC_OFFSET_MIN      0x1
+#define MTIP_MAC_OFFSET_MAX      0x100
+#define MTIP_MAC_OFFSET_DEFAULT  0x1
 #define MTIP_MAX_LANES  20         // Setup for a max of 16 lanes
 
 #define MTIP_MAX_FH_PORTS  3       // Max of 3 FH ports
@@ -223,6 +228,9 @@ struct mtip_devices_info
 
     // the bit offset at the fuse address where the MAC address starts
     u8  fuse_bit_offset;
+
+    // the increment applied to the NIC part of the MAC address between links
+    u32 mac_offset;
 
     // the port phandles
     u32 num_port_phandles;

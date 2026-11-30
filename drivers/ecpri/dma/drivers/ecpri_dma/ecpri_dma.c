@@ -522,14 +522,16 @@ static int ecpri_dma_alloc_exception_endp(void)
 				tasklet_init(&ep->tasklet, ecpri_dma_dp_tasklet_exception_notify,
 					(unsigned long)ep);
 
-				/* Configure endp GSI params */
-				ep->valid = true;
-				ep->endp_id = endp_id;
-				ep->gsi_id = gsi_id;
-				ep->ring_length = ECPRI_DMA_EXCEPTION_RING_SIZE;
-				ep->int_modt = ECPRI_DMA_EXCEPTION_ENDP_MODT;
-				ep->int_modc = ECPRI_DMA_EXCEPTION_ENDP_MODC;
-				ep->buff_size = ECPRI_DMA_EXCEPTION_ENDP_BUFF_SIZE;
+					/* Configure endp GSI params */
+					ep->valid = true;
+					ep->endp_id = endp_id;
+					ep->gsi_id = gsi_id;
+					ep->ring_length = ECPRI_DMA_EXCEPTION_RING_SIZE;
+					ep->int_modt = ECPRI_DMA_EXCEPTION_ENDP_MODT;
+					ep->int_modc = ECPRI_DMA_EXCEPTION_ENDP_MODC;
+					DMADBG("Exception ENDP %d GSI %d: moderation timer(int_modt)=%u ticks, counter(int_modc)=%u pkts, ring_len=%d\n",
+						endp_id, gsi_id, ep->int_modt, ep->int_modc, ep->ring_length);
+					ep->buff_size = ECPRI_DMA_EXCEPTION_ENDP_BUFF_SIZE;
 				ep->page_order = get_order(ep->buff_size);
 				ep->is_over_pcie = false;
 
@@ -704,6 +706,10 @@ int ecpri_dma_alloc_endp(struct ecpri_dma_ecpri_endp_alloc_params *params)
 	ep->ring_length = ring_length;
 	ep->int_modt = mod_cfg->moderation_timer_threshold;
 	ep->int_modc = mod_cfg->moderation_counter_threshold;
+	DMADBG("ENDP %d GSI %d: moderation timer(int_modt)=%u ticks (~%u us at 32KHz), counter(int_modc)=%u pkts\n",
+		endp_id, gsi_id, ep->int_modt,
+		(ep->int_modt * 1000) / 32,
+		ep->int_modc);
 	ep->is_over_pcie = is_over_pcie;
 
 	ep->notify_comp = notify_comp;

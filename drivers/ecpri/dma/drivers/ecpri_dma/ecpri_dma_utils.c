@@ -9569,6 +9569,17 @@ int ecpri_dma_gsi_setup_event_ring(struct ecpri_dma_endp_context *ep,
 		/* Reducing moderation timer to 62.5 us from 250 us */
 		if (gsi_ep_info->lte_enable && gsi_ep_info->dir == ECPRI_DMA_ENDP_DIR_DEST) {
 			gsi_evt_ring_props.int_modt = gsi_evt_ring_props.int_modt/16;
+			DMADBG("MHI HW CH ENDP %d GSI %d: LTE DEST timer scaled to 250us: int_modt=%u ticks (raw=%u*%u/4), int_modc=%u pkts -> programming GSI EV_CH_k_CNTXT_8\n",
+				ep->endp_id, ep->gsi_id,
+				gsi_evt_ring_props.int_modt,
+				channel->int_modt, ECPRI_DMA_MHI_SLEEP_CLK_RATE_KHZ,
+				channel->int_modc);
+		} else {
+			DMADBG("MHI HW CH ENDP %d GSI %d: programming GSI EV_CH_k_CNTXT_8 moderation: int_modt=%u ticks (raw=%u*%u), int_modc=%u pkts\n",
+				ep->endp_id, ep->gsi_id,
+				gsi_evt_ring_props.int_modt,
+				channel->int_modt, ECPRI_DMA_MHI_SLEEP_CLK_RATE_KHZ,
+				channel->int_modc);
 		}
 
 		gsi_evt_ring_props.int_modc = channel->int_modc;
@@ -9617,6 +9628,11 @@ int ecpri_dma_gsi_setup_event_ring(struct ecpri_dma_endp_context *ep,
 		gsi_evt_ring_props.ring_base_addr = evt_dma_addr;
 		gsi_evt_ring_props.int_modt = ep->int_modt;
 		gsi_evt_ring_props.int_modc = ep->int_modc;
+		DMADBG("ENDP %d GSI %d: programming GSI EV_CH_k_CNTXT_8 moderation: int_modt=%u ticks (~%u us at 32KHz), int_modc=%u pkts\n",
+			ep->endp_id, ep->gsi_id,
+			ep->int_modt,
+			(ep->int_modt * 1000) / 32,
+			ep->int_modc);
 	}
 
 	/* copy mem info */

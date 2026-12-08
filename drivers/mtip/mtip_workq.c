@@ -75,11 +75,6 @@ static void mtip_workq_handler(struct work_struct *w)
               //run_mtip_tx_comp_cb(work_ptr);
           }
           break;
-      case MTIP_WORKQ_TASK_PROCESS_TIMESTAMP:
-          {
-              run_mtip_process_timestamp(work_ptr);
-          }
-          break;
       case MTIP_WORKQ_TASK_PROCESS_LINK_STATE:
           {
               run_mtip_process_link_state(work_ptr);

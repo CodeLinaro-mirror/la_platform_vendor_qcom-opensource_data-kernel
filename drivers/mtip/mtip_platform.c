@@ -898,6 +898,7 @@ int mtip_platform_probe(struct platform_device *pdev)
     int port_count;
     u32 phandle;
     u32 fuse_bit_offset;
+    u32 mac_offset;
 
     CSMLOGDBG("mtip_platform_probe called for device: \"%s\"\n", pdev->name);
 
@@ -954,6 +955,23 @@ int mtip_platform_probe(struct platform_device *pdev)
         // set the fuse bit offset
         platform_driver_priv->devices.fuse_bit_offset = fuse_bit_offset;
     }
+
+    // read the increment applied to the NIC part of the MAC address between links
+    result = of_property_read_u32(pdev->dev.of_node, "qcom,mac-address-offset", &mac_offset);
+
+    if (result < 0) {
+        CSMLOGDBG("qcom,mac-address-offset not present, using default MAC offset: 0x%x\n",
+                  MTIP_MAC_OFFSET_DEFAULT);
+        mac_offset = MTIP_MAC_OFFSET_DEFAULT;
+    } else if (mac_offset < MTIP_MAC_OFFSET_MIN || mac_offset > MTIP_MAC_OFFSET_MAX) {
+        CSMLOGERR("qcom,mac-address-offset 0x%x out of range (0x%x - 0x%x), using default MAC offset: 0x%x\n",
+                  mac_offset, MTIP_MAC_OFFSET_MIN, MTIP_MAC_OFFSET_MAX, MTIP_MAC_OFFSET_DEFAULT);
+        mac_offset = MTIP_MAC_OFFSET_DEFAULT;
+    } else {
+        CSMLOGDBG("MAC offset = 0x%x\n", mac_offset);
+    }
+
+    platform_driver_priv->devices.mac_offset = mac_offset;
 
     // copy the platform device pointer
     platform_driver_priv->devices.root_pdev = pdev;
@@ -1206,6 +1224,7 @@ static int mtip_platform_set_mac_addresses(void)
     u32 start_secondary_nic;
     u8 num_secondary_macs = 0;
     u8 version;
+    u32 mac_offset = platform_driver_priv->devices.mac_offset;
 
     version = mtip_platform_read_fuse_mac_info_version();
 
@@ -1237,8 +1256,8 @@ static int mtip_platform_set_mac_addresses(void)
                 mtip_mac_set_mac_address_by_link_index(i, saddr);
             }
 
-            // increment the lower bits
-            ++start_nic;
+            // increment the lower bits by the MAC offset
+            start_nic += mac_offset;
         }
     }
     else
@@ -1269,7 +1288,7 @@ static int mtip_platform_set_mac_addresses(void)
             mtip_mac_set_mac_address_by_link_index(i, saddr);
 
             // increment the MAC OFFSET
-            ++start_nic;
+            start_nic += mac_offset;
         }
 
         // set the MAC address for the other interfaces
@@ -1288,8 +1307,8 @@ static int mtip_platform_set_mac_addresses(void)
 
                 mtip_mac_set_mac_address_by_link_index(i, saddr);
 
-               // increment the lower bits
-               ++start_nic;
+               // increment the lower bits by the MAC offset
+               start_nic += mac_offset;
             }
         }
     }

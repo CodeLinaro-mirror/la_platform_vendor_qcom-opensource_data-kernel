@@ -997,6 +997,97 @@ ssize_t qcom_aw_phy_sysfs_store_an_restart_delay_timer(
   return count;
 }
 
+/* RX BIST checker state (RX_DATABIST_TOP_RDREG1.STATE_NT, bits [2:0]) */
+static const char *qcom_aw_phy_bist_state_str(uint32_t state) {
+  switch (state) {
+    case 0:  return "S_IDLE";
+    case 1:  return "S_LOAD";
+    case 2:  return "S_PRE_LOCK";
+    case 3:  return "S_LOCKED";
+    case 4:  return "S_ERROR_CNT_DONE";
+    default: return "S_UNKNOWN";
+  }
+}
+
+/* Show the RX BIST checker status register RX_DATABIST_TOP_RDREG1 (0x1e0) of
+   every lane of FH0/FH1/FH2, one table row per link (link N is lane N).
+   Fields: [5] error_cnt_overflow_nt, [4] error_cnt_done_nt, [3] locked_nt,
+   [2:0] state_nt. Bits 7..0 are printed; the flags are named only when set.
+   Reads the live register; it is only meaningful while the RX BIST checker is
+   enabled. Instances that did not probe are reported as such. */
+ssize_t qcom_aw_phy_prbs_bits_lock_status_fmt(char *buf, size_t size) {
+  struct qcom_aw_phy_config *phy_config_info = qcom_aw_phy_get_config_info();
+  struct qcom_aw_phy_inst_config *phy_inst_info;
+  mss_access_t mss = {.phy_offset = 0, .lane_offset = 0};
+  uint32_t val, state;
+  char link[16], state_str[40], flags[96];
+  ssize_t len = 0;
+  int inst, lane;
+
+  len += scnprintf(buf + len, size - len,
+                   "RX BIST checker status (RX_DATABIST_TOP_RDREG1, offset 0x1e0)\n"
+                   "%-10s  %-9s  %-24s  %s\n", "LINK", "BITS[7:0]",
+                   "STATE_NT", "FLAGS SET");
+
+  for (inst = QCOM_AW_PHY_INST_FH0; inst <= QCOM_AW_PHY_INST_FH2; inst++) {
+    phy_inst_info = &phy_config_info->phy_inst_config_info[inst];
+
+    for (lane = PHY_LANE_0; lane < PHY_LANE_MAX; lane++) {
+      scnprintf(link, sizeof(link), "FH%d-Link%d", inst, lane);
+
+      if (!phy_inst_info->valid || !phy_inst_info->base_addr) {
+        len += scnprintf(buf + len, size - len, "%-10s  NOT_PROBED\n",
+                         link);
+        continue;
+      }
+
+      mss.phy_offset = phy_inst_info->base_addr;
+      val = 0;
+      if (pmd_set_lane(&mss, lane) ||
+          pmd_read_addr(&mss, RX_DATABIST_TOP_RDREG1_ADDR, &val)) {
+        len += scnprintf(buf + len, size - len, "%-10s  READ_ERROR\n",
+                         link);
+        continue;
+      }
+
+      state = (val & RX_DATABIST_TOP_RDREG1_STATE_NT_MASK) >>
+              RX_DATABIST_TOP_RDREG1_STATE_NT_OFFSET;
+      scnprintf(state_str, sizeof(state_str), "%c%c%c %s",
+                (state & 4) ? '1' : '0', (state & 2) ? '1' : '0',
+                (state & 1) ? '1' : '0', qcom_aw_phy_bist_state_str(state));
+
+      flags[0] = '\0';
+      if (val & RX_DATABIST_TOP_RDREG1_LOCKED_NT_MASK)
+        strlcat(flags, "locked_state ", sizeof(flags));
+      if (val & RX_DATABIST_TOP_RDREG1_ERROR_CNT_DONE_NT_MASK)
+        strlcat(flags, "error_counting_finished ", sizeof(flags));
+      if (val & RX_DATABIST_TOP_RDREG1_ERROR_CNT_OVERFLOW_NT_MASK)
+        strlcat(flags, "overflow_has_occurred_in_the_error_counting ", sizeof(flags));
+
+      len += scnprintf(buf + len, size - len,
+          "%-10s  %c%c%c%c%c%c%c%c   %-24s  %s\n", link,
+          (val & 0x80) ? '1' : '0', (val & 0x40) ? '1' : '0',
+          (val & 0x20) ? '1' : '0', (val & 0x10) ? '1' : '0',
+          (val & 0x08) ? '1' : '0', (val & 0x04) ? '1' : '0',
+          (val & 0x02) ? '1' : '0', (val & 0x01) ? '1' : '0',
+          state_str, flags[0] ? flags : "-");
+    }
+  }
+
+  len += scnprintf(buf + len, size - len,
+      "\nlocked_state                                : RX checker is currently in locked state\n"
+      "error_counting_finished                     : databist error counting is finished\n"
+      "overflow_has_occurred_in_the_error_counting : error counter overflowed\n");
+
+  return len;
+}
+
+ssize_t qcom_aw_phy_sysfs_show_prbs_bits_lock_status(struct kobject *kobj,
+                                           struct kobj_attribute *attr,
+                                           char *buf) {
+  return qcom_aw_phy_prbs_bits_lock_status_fmt(buf, PAGE_SIZE);
+}
+
 struct kobject *kobj;
 
 struct kobj_attribute qcom_aw_phy_attr =
@@ -1005,6 +1096,9 @@ struct kobj_attribute qcom_aw_phy_prbs_attr =
     __ATTR(prbs_result, 0644, qcom_aw_phy_sysfs_get_prbs_result, NULL);
 struct kobj_attribute qcom_aw_phy_tx_eq_val_attr =
     __ATTR(tx_eq_val, 0644, qcom_aw_phy_sysfs_get_tx_eq_val, qcom_aw_phy_sysfs_set_tx_eq_val);
+
+struct kobj_attribute qcom_aw_phy_prbs_bits_lock_status_attr =
+    __ATTR(prbs_bits_lock_status, 0444, qcom_aw_phy_sysfs_show_prbs_bits_lock_status, NULL);
 
 /* File attribute for AN restart delay timer value sysfs node */
 struct kobj_attribute qcom_aw_phy_an_restart_delay_timer_attr =
@@ -1029,6 +1123,9 @@ void qcom_aw_phy_setup_sysfs(void) {
   if(sysfs_create_file(kobj, &qcom_aw_phy_an_restart_delay_timer_attr.attr))
     QCOM_AW_PHY_LOG_ERR("SysFS File creation failed");
 
+  if(sysfs_create_file(kobj, &qcom_aw_phy_prbs_bits_lock_status_attr.attr))
+    QCOM_AW_PHY_LOG_ERR("SysFS File creation failed");
+
   return;
 }
 
@@ -1040,6 +1137,7 @@ void qcom_aw_phy_del_sysfs(void) {
   sysfs_remove_file(kobj, &qcom_aw_phy_prbs_attr.attr);
   sysfs_remove_file(kobj, &qcom_aw_phy_tx_eq_val_attr.attr);
   sysfs_remove_file(kobj, &qcom_aw_phy_an_restart_delay_timer_attr.attr);
+  sysfs_remove_file(kobj, &qcom_aw_phy_prbs_bits_lock_status_attr.attr);
 
   kobject_del(kobj);
   kobject_put(kobj);

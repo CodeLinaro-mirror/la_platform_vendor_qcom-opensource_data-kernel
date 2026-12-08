@@ -354,6 +354,7 @@ ssize_t qcom_aw_phy_set_attr(struct file *file, const char __user *buf,
                                       size_t count, loff_t *ppos) ;
 ssize_t qcom_aw_phy_get_attr(struct file *file, char __user *buf,
                              size_t count, loff_t *ppos) ;
+ssize_t qcom_aw_phy_prbs_bits_lock_status_fmt(char *buf, size_t size);
 ssize_t qcom_aw_phy_get_prbs_result(struct file *file, char __user *buf,
                                     size_t count, loff_t *ppos);
 ssize_t qcom_aw_phy_set_tx_eq_val(struct file *file, const char __user *buf,

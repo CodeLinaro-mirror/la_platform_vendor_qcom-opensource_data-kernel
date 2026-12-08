@@ -4035,9 +4035,11 @@ int gsi_halt_channel_ee(unsigned int chan_idx, unsigned int ee,
 		return -GSI_STATUS_NODEV;
 	}
 
-	if (chan_idx >= gsi_ctx->max_ch || gsi_id >= gsi_ctx->num_of_gsi || !code)
+	if (chan_idx >= gsi_ctx->max_ch || gsi_id >= gsi_ctx->num_of_gsi ||
+		gsi_id >= GSI_NUM_MAX || ee >= GSI_EE_MAX || !code)
 	{
-		GSIERR("bad params chan_idx=%d\n", chan_idx);
+		GSIERR("bad params chan_idx=%d ee=%u gsi_id=%u\n",
+        		chan_idx, ee, gsi_id);
 		return -GSI_STATUS_INVALID_PARAMS;
 	}
 

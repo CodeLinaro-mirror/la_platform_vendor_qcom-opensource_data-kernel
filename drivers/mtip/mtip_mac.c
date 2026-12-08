@@ -226,8 +226,9 @@ static irqreturn_t mtip_mac_interrupt_handler(int irq, void *devptr)
 
                CSMLOGDBG("TS seq num: %d for link_index: %d", ts_seq_num, link_index);
 
-               // post a job to workqueue to process this timestamp
-               post_mtip_process_timestamp(link_index, timestamp_secs, timestamp_nsecs, ts_seq_num);
+               // process this timestamp inline from hardirq context — no kmalloc,
+               // no workqueue hop, so it can't be delayed by kworker scheduling
+               mtip_process_timestamp(link_index, timestamp_secs, timestamp_nsecs, ts_seq_num);
 
                handled = true;
            }

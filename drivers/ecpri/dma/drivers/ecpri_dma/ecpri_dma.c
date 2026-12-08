@@ -792,11 +792,22 @@ int ecpri_dma_stop_endp(struct ecpri_dma_endp_context *endp_cfg)
 int ecpri_dma_halt_q6_endps(enum ecpri_dma_endp_dir dir) {
 	int res = 0, gsi_id, endp_id;
 	const struct dma_gsi_ep_config* ep;
+	u32 max_gsi;
+
+	max_gsi = (ecpri_dma_ctx->ecpri_hw_ver >= ECPRI_HW_V2_0) ?
+                ECPRI_DMA_NUM_OF_GSI_HW_VER_2_0 : ECPRI_DMA_NUM_OF_GSI_HW_VER_1_0;
+
+        if (ecpri_dma_ctx->num_of_gsi > max_gsi) {
+                DMAERR("Invalid num_of_gsi:%u max:%u\n",
+                        ecpri_dma_ctx->num_of_gsi, max_gsi);
+                return -EINVAL;
+        }
+
 
 	for (gsi_id = 0; gsi_id < ecpri_dma_ctx->num_of_gsi; gsi_id++) {
 		for (endp_id = 0; endp_id < ECPRI_DMA_ENDP_NUM_MAX; endp_id++) {
+			
 			ep = &(*ecpri_dma_ctx->endp_map)[gsi_id][endp_id];
-
 			if (ep->valid && ep->ee == ECPRI_DMA_EE_Q6 && ep->dir == dir)
 			{
 				res = ecpri_dma_gsi_halt_channel(endp_id, gsi_id);

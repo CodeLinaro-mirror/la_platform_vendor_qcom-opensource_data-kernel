@@ -1,7 +1,7 @@
 //SPDX-License-Identifier: GPL-2.0-only
 /*
- * Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
- */ 
+ * Copyright (c) 2022-2026 Qualcomm Innovation Center, Inc. All rights reserved.
+ */
 
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -61,7 +61,7 @@ static void mtip_workq_handler(struct work_struct *w)
 
       CSMLOGDBG("going to run work_type: %d\n", work_type);
 
-      switch (work_type) 
+      switch (work_type)
       {
       case MTIP_WORKQ_TASK_NOP:
          break;
@@ -267,16 +267,27 @@ int mtip_destroy_workq(void)
       }
    }
 
-   mutex_lock(&delayed_wq_mutex_lock);
 
-   //cancel delayed work
-   cancel_delayed_work_sync(&delayed_wq_notifr_param->wq_item);
+   /*
+    * Do not hold delayed_wq_mutex_lock here. The delayed work
+    * (mtip_fault_notifr_status) takes the same mutex before re-queuing itself,
+    * so holding it across cancel_delayed_work_sync() would deadlock (circular
+    * wait: we wait for the work to finish, the work waits for the mutex).
+    * The lock is not needed anyway: cancel_delayed_work_sync() cancels the
+    * timer, blocks re-queuing (even from the work itself) and waits for a
+    * running instance to finish, so nothing can queue after it returns.
+    *
+    * delayed_wq is NULL if its creation failed or it was already destroyed;
+    * in that case no delayed work can have been queued.
+    */
+   if (delayed_wq) {
+      //cancel delayed work
+      cancel_delayed_work_sync(&delayed_wq_notifr_param->wq_item);
+      flush_workqueue(delayed_wq);
+      destroy_workqueue(delayed_wq);
+      delayed_wq = NULL;
+   }
 
-   flush_workqueue(delayed_wq);
-   destroy_workqueue(delayed_wq);
-   delayed_wq = NULL;
-
-   mutex_unlock(&delayed_wq_mutex_lock);
    mutex_destroy(&delayed_wq_mutex_lock);
 
    return 0;
@@ -336,7 +347,7 @@ int mtip_workq_list_push(unsigned int work_type, void* work_ptr, u32 port_type)
    node = kmalloc(sizeof(struct mtip_workq_node), GFP_ATOMIC);
 
    // HANDLE THE ERROR
-   if (node == NULL) 
+   if (node == NULL)
    {
       rv = -ENOMEM;
       goto out;
@@ -379,7 +390,7 @@ int mtip_workq_list_pop(unsigned int* work_type, void** work_ptr, u32 port_type)
    // get the first entry
    tmp = list_entry(mtip_workq_head[port_type]->head.next, struct mtip_workq_node, list);
 
-   if (!list_empty(&mtip_workq_head[port_type]->head)) 
+   if (!list_empty(&mtip_workq_head[port_type]->head))
    {
       // delete the head
       list_del(&tmp->list);
@@ -392,7 +403,7 @@ int mtip_workq_list_pop(unsigned int* work_type, void** work_ptr, u32 port_type)
 
    spin_unlock_irqrestore(lock, flags);
 
-   if (rv == -1) 
+   if (rv == -1)
    {
       CSMLOGERR("workq list is empty... mismatch with count\n");
    }
